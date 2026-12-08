@@ -6,6 +6,7 @@ import type { Http } from "./http.ts";
 import { HonorStore } from "./stores/honor.ts";
 import { HuaweiStore } from "./stores/huawei.ts";
 import { OppoStore } from "./stores/oppo.ts";
+import { CONSOLE_URLS } from "./stores/types.ts";
 import type { RemoteState, Store, StoreContext, StoreName } from "./stores/types.ts";
 import { VivoStore } from "./stores/vivo.ts";
 import { XiaomiStore } from "./stores/xiaomi.ts";
@@ -101,14 +102,23 @@ async function runStore(name: StoreName, options: RunOptions): Promise<StoreRepo
         const newer = remote.versionCode === undefined || apk.versionCode > remote.versionCode;
         if (mode === "check") {
             report.ok = true;
-            report.message = newer
-                ? "凭证有效，可以提审"
-                : `凭证有效，但渠道包的 versionCode ${apk.versionCode} 不大于商店上的 ${remote.versionCode}，提审会被拒`;
+            report.message = !newer
+                ? `凭证有效，但渠道包的 versionCode ${apk.versionCode} 不大于商店上的 ${remote.versionCode}，提审会被拒`
+                : remote.audit?.state === "reviewing"
+                  ? `凭证有效，但商店上有版本正在审核，要先到后台撤回才能提审：${CONSOLE_URLS[name]}`
+                  : "凭证有效，可以提审";
             return report;
         }
         if (!newer) {
             throw new Error(
                 `渠道包的 versionCode ${apk.versionCode} 不大于商店上的 ${remote.versionCode}`,
+            );
+        }
+        if (remote.audit?.state === "reviewing") {
+            // 各商店开放 API 都不提供撤回审核，审核中再提交会被拒，先拦下并给出后台入口
+            throw new Error(
+                `商店上有版本正在审核（${remote.status ?? "审核中"}），开放 API 不支持撤回，` +
+                    `请先到后台撤回再提交：${CONSOLE_URLS[name]}`,
             );
         }
 

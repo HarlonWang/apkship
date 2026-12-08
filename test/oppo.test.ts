@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OppoStore, signParams } from "../src/stores/oppo.ts";
+import { OppoStore, signParams, oppoAuditState, unserializeStrings } from "../src/stores/oppo.ts";
 import { context, mockHttp, tempFile } from "./helpers.ts";
 
 const CONFIG = { apk: "", clientId: "1234567890123456789", clientSecret: "secret123" };
@@ -49,6 +49,7 @@ test("check：读出线上版本和审核状态", async () => {
         versionCode: 100,
         versionName: "1.0.0",
         status: "上线",
+        audit: { state: "approved" },
     });
     const query = requests[1]!.query as Record<string, string>;
     assert.equal(query.pkg_name, "com.example.app");
@@ -196,4 +197,25 @@ test("接口返回业务错误时带上错误码", async () => {
         new OppoStore(CONFIG).check(context(http, "unused.apk")),
         /获取 token失败：Client Secret长度不正确（错误码 800002）/,
     );
+});
+
+test("审核状态按 audit_status_name 归类", () => {
+    assert.equal(oppoAuditState("上线"), "approved");
+    assert.equal(oppoAuditState("审核中"), "reviewing");
+    assert.equal(oppoAuditState("待审核"), "reviewing");
+    assert.equal(oppoAuditState("审核通过"), "approved");
+    assert.equal(oppoAuditState("审核不通过"), "rejected");
+    assert.equal(oppoAuditState("已撤回"), "withdrawn");
+    assert.equal(oppoAuditState("下架"), "unknown");
+});
+
+test("驳回原因是 PHP 序列化串时取出里面的文字", async () => {
+    assert.equal(unserializeStrings('a:2:{i:0;s:6:"理由";i:1;s:6:"建议";}'), "理由；建议");
+    assert.equal(unserializeStrings("普通文字"), "普通文字");
+    const { http } = mockHttp([
+        ["/developer/v1/token", { errno: 0, data: { access_token: "tok" } }],
+        ["/resource/v1/app/info", { errno: 0, data: { ...PROFILE, audit_status_name: "审核不通过", refuse_reason: 'a:1:{i:0;s:18:"隐私政策未说明";}' } }],
+    ]);
+    const remote = await new OppoStore(CONFIG).check(context(http, "unused.apk"));
+    assert.deepEqual(remote.audit, { state: "rejected", opinion: "隐私政策未说明" });
 });

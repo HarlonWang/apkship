@@ -118,3 +118,22 @@ test("objectId 超出 JS 数字精度时按原始文本取，位数不丢", () =
     assert.equal(extractObjectId('{"data":[{"objectId":"42"}]}'), "42");
     assert.equal(extractObjectId('{"data":[]}'), undefined);
 });
+
+test("check：用 get-app-current-release 查审核状态和审核意见，兼容列表返回", async () => {
+    const { http } = mockHttp([
+        TOKEN,
+        APP_ID,
+        DETAIL,
+        ["/get-app-current-release", { ...OK, data: [{ releaseId: "r1", versionCode: 200, auditResult: 2, auditMessage: "隐私政策未说明" }] }],
+    ]);
+    const remote = await new HonorStore(CONFIG).check(context(http, "unused.apk"));
+    assert.equal(remote.status, "审核不通过");
+    assert.deepEqual(remote.audit, { state: "rejected", opinion: "隐私政策未说明" });
+});
+
+test("check：审核状态查询失败不影响 check", async () => {
+    const { http } = mockHttp([TOKEN, APP_ID, DETAIL, ["/get-app-current-release", { code: 500, msg: "boom" }]]);
+    const remote = await new HonorStore(CONFIG).check(context(http, "unused.apk"));
+    assert.equal(remote.audit, undefined);
+    assert.equal(remote.versionCode, 100);
+});

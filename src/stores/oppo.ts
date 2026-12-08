@@ -11,7 +11,7 @@ import type { OppoConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditInfo, AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://oop-openapi-cn.heytapmobi.com";
 
@@ -129,6 +129,7 @@ export class OppoStore implements Store {
             versionCode: Number.isFinite(versionCode) ? versionCode : undefined,
             versionName: data.version_name,
             status: data.audit_status_name,
+            audit: oppoAudit(data),
         };
     }
 
@@ -250,4 +251,36 @@ function isEmpty(value: unknown): boolean {
 
 function isWebp(url: unknown): boolean {
     return typeof url === "string" && /\.webp($|\?)/i.test(url.trim());
+}
+
+/**
+ * OPPO 文档没有给出 audit_status 的取值表（示例里只有 111 上线、222 下架），
+ * 只能按 audit_status_name 的中文描述归类，归不了的算 unknown。
+ */
+export function oppoAuditState(name: string): AuditState {
+    if (/撤/.test(name)) return "withdrawn";
+    if (/不通过|驳回|打回|拒绝/.test(name)) return "rejected";
+    if (/通过|上线|上架/.test(name)) return "approved";
+    if (/审核/.test(name)) return "reviewing";
+    return "unknown";
+}
+
+function oppoAudit(data: any): AuditInfo | undefined {
+    const name: unknown = data.audit_status_name;
+    if (typeof name !== "string" || !name) return undefined;
+    const state = oppoAuditState(name);
+    const opinion =
+        state === "rejected"
+            ? [unserializeStrings(data.refuse_reason), unserializeStrings(data.refuse_advice)]
+                  .filter(Boolean)
+                  .join("；")
+            : "";
+    return { state, ...(opinion ? { opinion } : {}) };
+}
+
+/** refuse_reason 等字段是 PHP 序列化串（a:1:{i:0;s:6:"理由";}），取出里面的字符串；普通字符串原样返回 */
+export function unserializeStrings(value: unknown): string {
+    if (typeof value !== "string" || !value) return "";
+    if (!/^a:\d+:\{/.test(value)) return value;
+    return [...value.matchAll(/s:\d+:"(.*?)";/g)].map((m) => m[1]).join("；");
 }

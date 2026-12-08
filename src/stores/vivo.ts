@@ -12,7 +12,7 @@ import type { VivoConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://developer-api.vivo.com.cn/router/rest";
 
@@ -28,6 +28,13 @@ const AUDIT_STATUS: Record<number, string> = {
     3: "审核通过",
     4: "审核不通过",
     5: "撤销审核",
+};
+/** status 归一：1 草稿归为 unknown */
+const AUDIT_STATE: Record<number, AuditState> = {
+    2: "reviewing",
+    3: "approved",
+    4: "rejected",
+    5: "withdrawn",
 };
 /** 上架状态（saleStatus） */
 const SALE_STATUS: Record<number, string> = {
@@ -103,6 +110,15 @@ export class VivoStore implements Store {
             versionCode: Number.isFinite(versionCode) ? versionCode : undefined,
             versionName: data.versionName,
             status: status || undefined,
+            audit:
+                typeof data.status === "number"
+                    ? {
+                          state: AUDIT_STATE[data.status] ?? "unknown",
+                          ...(typeof data.unPassReason === "string" && data.unPassReason
+                              ? { opinion: data.unPassReason }
+                              : {}),
+                      }
+                    : undefined,
         };
     }
 

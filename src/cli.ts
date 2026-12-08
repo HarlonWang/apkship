@@ -126,6 +126,7 @@ function formatReport(report: StoreReport): string {
         const { versionName, versionCode, status } = report.remote;
         const version = versionCode === undefined ? "未知" : `${versionName ?? ""}（${versionCode}）`;
         lines.push(`    商店上：${version}${status ? `，${status}` : ""}`);
+        if (report.remote.audit?.opinion) lines.push(`    审核意见：${report.remote.audit.opinion}`);
     }
     return lines.join("\n");
 }

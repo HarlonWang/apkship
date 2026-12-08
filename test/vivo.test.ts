@@ -39,6 +39,7 @@ test("check：带公共参数和签名查询应用详情，读出版本和状态
         versionCode: 100,
         versionName: "1.0.0",
         status: "审核通过，已上架",
+        audit: { state: "approved" },
     });
 
     const form = requests[0]!.form!;
@@ -104,4 +105,12 @@ test("调用成功但业务失败（subCode 非 0）时报错并带上业务码"
 test("签名校验失败等调用错误带上返回码", async () => {
     const { http } = mockHttp([["/router/rest", { code: 10001, msg: "签名校验失败" }]]);
     await assert.rejects(new VivoStore(CONFIG).check(context(http, "unused.apk")), /签名校验失败（错误码 10001）/);
+});
+
+test("check：审核不通过时带上 unPassReason", async () => {
+    const { http } = mockHttp([
+        ["/router/rest", { ...DETAILS, data: { ...DETAILS.data, status: 4, saleStatus: 1, unPassReason: "隐私政策未说明" } }],
+    ]);
+    const remote = await new VivoStore(CONFIG).check(context(http, "unused.apk"));
+    assert.deepEqual(remote.audit, { state: "rejected", opinion: "隐私政策未说明" });
 });

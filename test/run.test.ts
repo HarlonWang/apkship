@@ -128,3 +128,18 @@ test("一家商店失败不影响其他商店", async () => {
     );
     assert.match(reports[0]!.message, /client secret 不对/);
 });
+
+test("商店上有版本在审核中：submit 跳过并给出后台入口，check 提醒先撤回", async () => {
+    const reviewing = { huawei: { check: async () => ({ versionCode: 100, status: "审核中", audit: { state: "reviewing" as const } }) } };
+
+    const submit = options({}, reviewing);
+    const reports = await run(submit.options);
+    assert.equal(reports[0]!.ok, false);
+    assert.match(reports[0]!.message, /正在审核.*不支持撤回.*hdc-console/);
+    assert.deepEqual(submit.calls.submit, ["oppo"], "华为没有上传，OPPO 照常提审");
+
+    const check = options({ mode: "check" }, reviewing);
+    const checkReports = await run(check.options);
+    assert.equal(checkReports[0]!.ok, true);
+    assert.match(checkReports[0]!.message, /先到后台撤回/);
+});

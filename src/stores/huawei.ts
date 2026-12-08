@@ -10,7 +10,7 @@ import type { HuaweiConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://connect-api.cloud.huawei.com/api";
 const JWT_AUDIENCE = "https://oauth-login.cloud.huawei.com/oauth2/v3/token";
@@ -36,6 +36,19 @@ const RELEASE_STATES: Record<number, string> = {
     11: "撤销上架",
     12: "预审中",
     13: "预审不通过",
+};
+
+/** releaseState 归一，没列出的（已下架、申请下架、草稿等）归为 unknown */
+const AUDIT_STATES: Record<number, AuditState> = {
+    0: "approved",
+    1: "rejected",
+    3: "approved",
+    4: "reviewing",
+    5: "reviewing",
+    8: "rejected",
+    11: "withdrawn",
+    12: "reviewing",
+    13: "rejected",
 };
 
 interface ServiceAccount {
@@ -145,7 +158,9 @@ export class HuaweiStore implements Store {
             headers: await this.auth(ctx),
             query: { appId },
         });
-        const info = ensureOk(response, "查询应用信息").appInfo ?? {};
+        const json = ensureOk(response, "查询应用信息");
+        const info = json.appInfo ?? {};
+        const opinion: unknown = json.auditInfo?.auditOpinion;
         const versionCode = Number(info.onShelfVersionCode ?? info.versionCode);
         const releaseState: unknown = info.releaseState;
         if (typeof info.defaultLang === "string") this.defaultLang = info.defaultLang;
@@ -156,6 +171,13 @@ export class HuaweiStore implements Store {
             status:
                 typeof releaseState === "number"
                     ? (RELEASE_STATES[releaseState] ?? `releaseState=${releaseState}`)
+                    : undefined,
+            audit:
+                typeof releaseState === "number"
+                    ? {
+                          state: AUDIT_STATES[releaseState] ?? "unknown",
+                          ...(typeof opinion === "string" && opinion ? { opinion } : {}),
+                      }
                     : undefined,
         };
     }

@@ -68,8 +68,23 @@ stores:
 1. 渠道包的包名和配置的 `package` 一致。
 2. 凭证有效，应用在商店上已经存在。
 3. 渠道包的 versionCode 大于商店上的版本。
+4. 商店上没有正在审核的版本（小米查不到，不做这条）。
 
 任何一条不满足，这家商店不会上传。
+
+## 审核状态与撤回
+
+`check` 会读出各家最新版本的审核状态，归成 `reviewing`（审核中）、`approved`（通过）、`rejected`（不通过）、`withdrawn`（已撤回）、`unknown` 几种，`--json` 输出在 `remote.audit` 里；不通过时一并带上商店给的审核意见。
+
+五家的开放 API 都**不提供撤回审核**的接口（对照各家官方文档确认过），所以 apkship 不做撤回。某家有版本正在审核时，`submit` 会跳过这家并给出后台入口，到后台撤回后再提交。
+
+| 商店 | 审核状态来源 | 审核意见 |
+|---|---|---|
+| 华为 | `app-info` 的 `releaseState` | `auditInfo.auditOpinion` |
+| 小米 | 无查询接口 | — |
+| OPPO | `app/info` 的 `audit_status_name`（官方没给 `audit_status` 取值表，按中文描述归类） | `refuse_reason`、`refuse_advice` |
+| vivo | `app.query.details` 的 `status` | `unPassReason` |
+| 荣耀 | `get-app-current-release` 的 `auditResult` | `auditMessage` |
 
 ## 各商店说明
 
@@ -106,7 +121,7 @@ stores:
 - 流程：取上传地址 → 上传 → 写新版本特性 → 绑定应用包 → 提交审核（全网发布）。
 - 应用名称、介绍和审核用的测试账号沿用现有资料。
 - 有版本在审核中或待发布时，荣耀不允许再次提交。
-- 接口查不到正在审核的版本，check 只显示已上架版本，审核状态请到后台看。
+- check 显示的版本号是已上架版本；审核状态和审核意见取自最新提交的版本（`get-app-current-release`），这个查询失败不影响 check。
 
 ## 目前不做的
 

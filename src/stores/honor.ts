@@ -11,7 +11,7 @@ import type { HonorConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditInfo, AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const TOKEN_URL = "https://iam.developer.honor.com/auth/token";
 const API = "https://appmarket-openapi-drcn.cloud.honor.com/openapi/v1/publish";
@@ -22,6 +22,20 @@ const FILE_TYPE_APK = 100;
 const RELEASE_TYPE_FULL = 1;
 /** setAll：0 只更新传入的语种，其他语种不动 */
 const SET_ALL_ONLY_GIVEN = 0;
+
+/** get-app-current-release 的 auditResult */
+const AUDIT_RESULTS: Record<number, string> = {
+    0: "审核中",
+    1: "审核通过",
+    2: "审核不通过",
+    3: "非审核状态",
+    4: "编辑中，未提交审核",
+};
+const AUDIT_STATES: Record<number, AuditState> = {
+    0: "reviewing",
+    1: "approved",
+    2: "rejected",
+};
 
 interface LanguageInfo {
     languageId: string;
@@ -107,12 +121,46 @@ export class HonorStore implements Store {
         this.publishInfo = detail.publishInfo ?? {};
 
         const versionCode = Number(detail.releaseInfo?.versionCode);
+        const audit = await this.queryAudit(ctx, appId);
         return {
             appId,
             appName: this.language?.appName,
             versionCode: Number.isFinite(versionCode) ? versionCode : undefined,
             versionName: detail.releaseInfo?.versionName || undefined,
+            ...(audit ?? {}),
         };
+    }
+
+    /** 查最新版本的审核状态。查询失败不影响 check，只是不带审核状态 */
+    private async queryAudit(
+        ctx: StoreContext,
+        appId: string,
+    ): Promise<{ status: string; audit: AuditInfo } | undefined> {
+        try {
+            const data = ensureOk(
+                await ctx.http({
+                    url: `${API}/get-app-current-release`,
+                    headers: await this.auth(ctx),
+                    query: { appId },
+                }),
+                "查询最新版本审核状态",
+            );
+            // 文档字段表写的是列表、示例是单个对象，两种都兼容
+            const release = Array.isArray(data) ? data[0] : data;
+            const result: unknown = release?.auditResult;
+            if (typeof result !== "number") return undefined;
+            const message: unknown = release.auditMessage;
+            return {
+                status: AUDIT_RESULTS[result] ?? `auditResult=${result}`,
+                audit: {
+                    state: AUDIT_STATES[result] ?? "unknown",
+                    ...(typeof message === "string" && message ? { opinion: message } : {}),
+                },
+            };
+        } catch (error) {
+            ctx.log(`审核状态查询失败，跳过：${error instanceof Error ? error.message : String(error)}`);
+            return undefined;
+        }
     }
 
     async submit(ctx: StoreContext, remote: RemoteState): Promise<SubmitResult> {

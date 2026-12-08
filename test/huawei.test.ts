@@ -44,7 +44,7 @@ test("Service Account：JWT 用 PS256 签名，头和载荷符合华为约定", 
 test("check：换 token、按包名查 appId、读在架版本", async () => {
     const { http, requests } = mockHttp([TOKEN_ROUTE, APPID_ROUTE, INFO_ROUTE]);
     const remote = await new HuaweiStore(CLIENT).check(context(http, "unused.apk"));
-    assert.deepEqual(remote, { appId: "10086", versionCode: 100, versionName: "1.0.0", status: "已上架" });
+    assert.deepEqual(remote, { appId: "10086", versionCode: 100, versionName: "1.0.0", status: "已上架", audit: { state: "approved" } });
 
     assert.deepEqual(requests[0]!.json, { grant_type: "client_credentials", client_id: "cid", client_secret: "csecret" });
     assert.deepEqual(requests[1]!.headers, { client_id: "cid", Authorization: "Bearer tok" });
@@ -140,4 +140,23 @@ test("接口返回业务错误时带上华为的错误码", async () => {
         new HuaweiStore(CLIENT).check(context(http, "unused.apk")),
         /华为按包名查询应用失败：invalid package（错误码 204144641）/,
     );
+});
+
+test("check：审核中、驳回时归一审核状态，带上 auditInfo 里的审核意见", async () => {
+    const reviewing = mockHttp([
+        TOKEN_ROUTE,
+        APPID_ROUTE,
+        ["/app-info", { ...OK, appInfo: { releaseState: 5, versionCode: 200, versionNumber: "2.0.0" } }],
+    ]);
+    const remote = await new HuaweiStore(CLIENT).check(context(reviewing.http, "unused.apk"));
+    assert.equal(remote.status, "升级审核中");
+    assert.deepEqual(remote.audit, { state: "reviewing" });
+
+    const rejected = mockHttp([
+        TOKEN_ROUTE,
+        APPID_ROUTE,
+        ["/app-info", { ...OK, appInfo: { releaseState: 8 }, auditInfo: { auditOpinion: "隐私政策未说明" } }],
+    ]);
+    const remote2 = await new HuaweiStore(CLIENT).check(context(rejected.http, "unused.apk"));
+    assert.deepEqual(remote2.audit, { state: "rejected", opinion: "隐私政策未说明" });
 });
