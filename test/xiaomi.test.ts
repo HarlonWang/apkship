@@ -85,12 +85,17 @@ test("check：查询请求带签名，读出线上版本", async () => {
     });
 });
 
-test("check：应用不存在或不允许更新时报错", async () => {
+test("check：应用不存在时报错", async () => {
     const missing = mockHttp([["/dev/query", { result: 0 }]]);
     await assert.rejects(store().check(context(missing.http, "unused.apk")), /没有找到包名为 com\.example\.app 的应用/);
+});
 
+test("check：不允许版本更新时记为审核中，不报错", async () => {
     const locked = mockHttp([["/dev/query", { result: 0, updateVersion: false, packageInfo: { versionCode: 100 } }]]);
-    await assert.rejects(store().check(context(locked.http, "unused.apk")), /不允许版本更新/);
+    const remote = await store().check(context(locked.http, "unused.apk"));
+    assert.equal(remote.versionCode, 100);
+    assert.deepEqual(remote.audit, { state: "reviewing" });
+    assert.match(remote.status ?? "", /不允许版本更新/);
 });
 
 test("submit：以更新包方式推送，签名覆盖 RequestData、apk、icon", async () => {

@@ -102,15 +102,19 @@ export class XiaomiStore implements Store {
         if (!info) {
             throw new StoreError(`小米上没有找到包名为 ${ctx.packageName} 的应用，需要先在后台创建`);
         }
-        if (json.updateVersion === false) {
-            throw new StoreError("小米返回当前不允许版本更新（updateVersion=false），可能有版本正在审核");
-        }
         const versionCode = Number(info.versionCode);
-        return {
+        const state: RemoteState = {
             appName: info.appName,
             versionCode: Number.isFinite(versionCode) ? versionCode : undefined,
             versionName: info.versionName,
         };
+        // 小米没有审核状态查询接口，只有 updateVersion=false（不允许版本更新）能看出有版本在审核。
+        // 记成 reviewing：status 照常输出，check / submit 按审核中拦下，和其他商店一致
+        if (json.updateVersion === false) {
+            state.status = "不允许版本更新（updateVersion=false），一般是有版本正在审核";
+            state.audit = { state: "reviewing" };
+        }
+        return state;
     }
 
     async submit(ctx: StoreContext, remote: RemoteState): Promise<SubmitResult> {

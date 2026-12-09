@@ -71,7 +71,7 @@ stores:
 1. 渠道包的包名和配置的 `package` 一致。
 2. 凭证有效，应用在商店上已经存在。
 3. 渠道包的 versionCode 大于商店上的版本。
-4. 商店上没有正在审核的版本（小米查不到，不做这条）。
+4. 商店上没有正在审核的版本（小米按「不允许版本更新」判断）。
 
 任何一条不满足，这家商店不会上传。
 
@@ -84,7 +84,7 @@ stores:
 | 商店 | 审核状态来源 | 审核意见 |
 |---|---|---|
 | 华为 | `app-info` 的 `releaseState` | `auditInfo.auditOpinion` |
-| 小米 | 无查询接口 | — |
+| 小米 | 无查询接口；`dev/query` 返回 `updateVersion=false`（不允许版本更新）时记为审核中 | — |
 | OPPO | `app/info` 的 `audit_status_name`（官方没给 `audit_status` 取值表，按中文描述归类） | `refuse_reason`、`refuse_advice` |
 | vivo | `app.query.details` 的 `status` | `unPassReason` |
 | 荣耀 | `get-app-current-release` 的 `auditResult` | `auditMessage` |
@@ -102,7 +102,7 @@ stores:
 - 凭证：开发者站登录邮箱、自动发布接口的私钥、后台下载的公钥证书。
 - 推送接口要求每次都带应用图标和隐私政策网址。
 - **没有测试环境，推送成功就进入审核**；需要撤回只能到后台操作。
-- 小米没有开放审核状态查询接口。
+- 小米没有开放审核状态查询接口。只能从「不允许版本更新」推断有版本在审核，记为审核中；审核通过或驳回看不出来，要到后台看。
 
 ### OPPO
 
