@@ -109,6 +109,11 @@ function expandEnv(value: string, where: string, env: NodeJS.ProcessEnv): string
     });
 }
 
+export interface ParseOptions {
+    /** 是否要求配置渠道包路径；status 不读渠道包，传 false。默认 true */
+    requireApk?: boolean;
+}
+
 /**
  * 解析配置文本。
  * @param baseDir 相对路径的基准目录（配置文件所在目录）
@@ -119,7 +124,9 @@ export function parseConfig(
     baseDir: string,
     env: NodeJS.ProcessEnv = process.env,
     only?: StoreName[],
+    options: ParseOptions = {},
 ): Config {
+    const requireApk = options.requireApk ?? true;
     const raw = parse(text) as unknown;
     if (!raw || typeof raw !== "object") throw new ConfigError("配置文件内容为空或格式不对");
     const root = raw as Record<string, unknown>;
@@ -172,6 +179,7 @@ export function parseConfig(
         }
 
         for (const key of REQUIRED_FIELDS[name]) {
+            if (key === "apk" && !requireApk) continue;
             if (!store[key]) throw new ConfigError(`stores.${name} 缺少 ${key}`);
         }
         if (name === "huawei") {
@@ -189,12 +197,12 @@ export function parseConfig(
     return { package: root.package, stores: stores as Config["stores"] };
 }
 
-export async function loadConfig(path: string, only?: StoreName[]): Promise<Config> {
+export async function loadConfig(path: string, only?: StoreName[], options: ParseOptions = {}): Promise<Config> {
     let text: string;
     try {
         text = await readFile(path, "utf8");
     } catch {
         throw new ConfigError(`读不到配置文件：${path}`);
     }
-    return parseConfig(text, dirname(resolve(path)), process.env, only);
+    return parseConfig(text, dirname(resolve(path)), process.env, only, options);
 }

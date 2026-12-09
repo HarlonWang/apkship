@@ -70,3 +70,10 @@ test("--only 只校验选中的商店，其他商店缺环境变量也不报错"
     assert.deepEqual(Object.keys(config.stores), ["oppo"]);
     assert.throws(() => parseConfig(text, "/work", ENV, ["xiaomi"]), /配置里没有商店 xiaomi/);
 });
+
+test("status 不读渠道包，可以不配 apk；其他命令仍然必填", () => {
+    const text = OPPO_ONLY.replace("        apk: out/oppo.apk\n", "");
+    const config = parseConfig(text, "/work", ENV, undefined, { requireApk: false });
+    assert.equal(config.stores.oppo?.apk, undefined);
+    assert.throws(() => parseConfig(text, "/work", ENV), /stores\.oppo 缺少 apk/);
+});

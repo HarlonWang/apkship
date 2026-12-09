@@ -3,19 +3,23 @@ import type { Http } from "../http.ts";
 
 export type StoreName = "huawei" | "xiaomi" | "oppo" | "vivo" | "honor";
 
-/** 每次运行传给商店实现的上下文 */
-export interface StoreContext {
-    /** 应用包名（配置里的 package，已和 APK 核对一致） */
+/** 只读查询（check、status）用到的上下文，不含渠道包 */
+export interface CheckContext {
+    /** 应用包名（配置里的 package） */
     packageName: string;
+    http: Http;
+    log: (message: string) => void;
+    /** 等待，测试里可替换成立即返回 */
+    sleep: (ms: number) => Promise<void>;
+}
+
+/** 提审时传给商店实现的上下文 */
+export interface StoreContext extends CheckContext {
     /** 本商店对应的渠道包 */
     apkPath: string;
     apk: ApkInfo;
     /** 更新说明，submit 时必填 */
     notes?: string;
-    http: Http;
-    log: (message: string) => void;
-    /** 等待，测试里可替换成立即返回 */
-    sleep: (ms: number) => Promise<void>;
 }
 
 /** 商店上现有版本的信息，check 的结果 */
@@ -65,7 +69,7 @@ export interface SubmitResult {
 export interface Store {
     readonly name: StoreName;
     /** 只读：验证凭证、查应用、读线上版本。不写入任何内容 */
-    check(ctx: StoreContext): Promise<RemoteState>;
+    check(ctx: CheckContext): Promise<RemoteState>;
     /** 上传渠道包并提交审核 */
     submit(ctx: StoreContext, remote: RemoteState): Promise<SubmitResult>;
 }

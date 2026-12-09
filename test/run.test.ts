@@ -143,3 +143,47 @@ test("商店上有版本在审核中：submit 跳过并给出后台入口，chec
     assert.equal(checkReports[0]!.ok, true);
     assert.match(checkReports[0]!.message, /先到后台撤回/);
 });
+
+test("status：不读渠道包，只查商店状态，审核状态归一成中文", async () => {
+    const { calls, options: runOptions } = options(
+        {
+            mode: "status",
+            notes: undefined,
+            readApk: async () => {
+                throw new Error("status 不应该读渠道包");
+            },
+        },
+        {
+            huawei: {
+                check: async () => ({
+                    versionCode: 103110,
+                    versionName: "1.3.1",
+                    status: "升级审核中",
+                    audit: { state: "reviewing" },
+                }),
+            },
+        },
+    );
+    const reports = await run(runOptions);
+    assert.deepEqual(calls, { check: ["oppo"], submit: [] });
+    assert.deepEqual(reports[0], {
+        store: "huawei",
+        ok: true,
+        stage: "check",
+        remote: { versionCode: 103110, versionName: "1.3.1", status: "升级审核中", audit: { state: "reviewing" } },
+        message: "审核中",
+    });
+    assert.equal(reports[1]!.message, "商店没有审核状态查询接口，只能看到线上版本，审核结果到后台看");
+});
+
+test("status：一家查询失败不影响其他家", async () => {
+    const { options: runOptions } = options(
+        { mode: "status", notes: undefined },
+        { huawei: { check: async () => { throw new Error("凭证无效"); } } },
+    );
+    const reports = await run(runOptions);
+    assert.deepEqual(reports.map((report) => [report.store, report.ok, report.message]), [
+        ["huawei", false, "凭证无效"],
+        ["oppo", true, "商店没有审核状态查询接口，只能看到线上版本，审核结果到后台看"],
+    ]);
+});

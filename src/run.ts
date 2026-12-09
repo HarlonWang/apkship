@@ -7,11 +7,11 @@ import { HonorStore } from "./stores/honor.ts";
 import { HuaweiStore } from "./stores/huawei.ts";
 import { OppoStore } from "./stores/oppo.ts";
 import { CONSOLE_URLS } from "./stores/types.ts";
-import type { RemoteState, Store, StoreContext, StoreName } from "./stores/types.ts";
+import type { AuditState, CheckContext, RemoteState, Store, StoreContext, StoreName } from "./stores/types.ts";
 import { VivoStore } from "./stores/vivo.ts";
 import { XiaomiStore } from "./stores/xiaomi.ts";
 
-export type Mode = "check" | "submit";
+export type Mode = "status" | "check" | "submit";
 
 export interface RunOptions {
     mode: Mode;
@@ -33,6 +33,7 @@ export interface StoreReport {
     ok: boolean;
     /** 已完成到哪一步 */
     stage: "local" | "check" | "submit";
+    /** status 不读渠道包，没有这一项 */
     apk?: { path: string; versionName: string; versionCode: number };
     remote?: RemoteState;
     message: string;
@@ -63,8 +64,42 @@ export async function run(options: RunOptions): Promise<StoreReport[]> {
     return reports;
 }
 
+const AUDIT_LABELS: Record<AuditState, string> = {
+    reviewing: "审核中",
+    approved: "审核通过",
+    rejected: "审核不通过",
+    withdrawn: "已撤回",
+    unknown: "状态未归类",
+};
+
+/** status：不读渠道包，只查商店上的版本和审核状态 */
+async function runStatus(name: StoreName, options: RunOptions): Promise<StoreReport> {
+    const log = (message: string) => options.log(`[${name}] ${message}`);
+    const report: StoreReport = { store: name, ok: false, stage: "check", message: "" };
+    try {
+        const store = (options.createStore ?? createStore)(name, options.config);
+        const ctx: CheckContext = {
+            packageName: options.config.package,
+            http: options.http,
+            log,
+            sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+        };
+        log("查询线上版本和审核状态");
+        const remote = await store.check(ctx);
+        report.remote = remote;
+        report.ok = true;
+        report.message = remote.audit
+            ? AUDIT_LABELS[remote.audit.state]
+            : "商店没有审核状态查询接口，只能看到线上版本，审核结果到后台看";
+    } catch (error) {
+        report.message = error instanceof Error ? error.message : String(error);
+    }
+    return report;
+}
+
 async function runStore(name: StoreName, options: RunOptions): Promise<StoreReport> {
     const { config, mode } = options;
+    if (mode === "status") return runStatus(name, options);
     const apkPath = config.stores[name]!.apk;
     const log = (message: string) => options.log(`[${name}] ${message}`);
     const report: StoreReport = { store: name, ok: false, stage: "local", message: "" };

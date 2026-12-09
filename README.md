@@ -22,7 +22,10 @@ apkship --help
 ## 用法
 
 ```bash
-# 只读：验证凭证有效、能查到应用、读出线上版本
+# 只读：查各商店线上版本和审核状态，不需要渠道包（配置里的 apk 可以不填）
+apkship status
+
+# 只读：验证凭证有效、能查到应用、读出线上版本，并和渠道包比对能否提审
 apkship check
 
 # 上传渠道包并提交审核
@@ -74,7 +77,7 @@ stores:
 
 ## 审核状态与撤回
 
-`check` 会读出各家最新版本的审核状态，归成 `reviewing`（审核中）、`approved`（通过）、`rejected`（不通过）、`withdrawn`（已撤回）、`unknown` 几种，`--json` 输出在 `remote.audit` 里；不通过时一并带上商店给的审核意见。
+`status` 和 `check` 都会读出各家最新版本的审核状态；只想看状态时用 `status`，不用准备渠道包。`check` 会读出各家最新版本的审核状态，归成 `reviewing`（审核中）、`approved`（通过）、`rejected`（不通过）、`withdrawn`（已撤回）、`unknown` 几种，`--json` 输出在 `remote.audit` 里；不通过时一并带上商店给的审核意见。
 
 五家的开放 API 都**不提供撤回审核**的接口（对照各家官方文档确认过），所以 apkship 不做撤回。某家有版本正在审核时，`submit` 会跳过这家并给出后台入口，到后台撤回后再提交。
 

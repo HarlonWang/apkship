@@ -14,7 +14,7 @@ import type { XiaomiConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { CheckContext, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://api.developer.xiaomi.com/devupload";
 
@@ -82,7 +82,7 @@ export class XiaomiStore implements Store {
         return this.publicKey;
     }
 
-    async check(ctx: StoreContext): Promise<RemoteState> {
+    async check(ctx: CheckContext): Promise<RemoteState> {
         const requestData = JSON.stringify({
             packageName: ctx.packageName,
             userName: this.config.email,

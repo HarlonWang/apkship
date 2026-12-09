@@ -11,7 +11,7 @@ import type { OppoConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { AuditInfo, AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditInfo, AuditState, CheckContext, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://oop-openapi-cn.heytapmobi.com";
 
@@ -92,7 +92,7 @@ export class OppoStore implements Store {
         this.config = config;
     }
 
-    private async accessToken(ctx: StoreContext): Promise<string> {
+    private async accessToken(ctx: CheckContext): Promise<string> {
         if (this.token) return this.token;
         const response = await ctx.http({
             url: `${API}/developer/v1/token`,
@@ -105,7 +105,7 @@ export class OppoStore implements Store {
     }
 
     /** 加上公共参数并签名 */
-    private async signed(ctx: StoreContext, business: Record<string, string>): Promise<Record<string, string>> {
+    private async signed(ctx: CheckContext, business: Record<string, string>): Promise<Record<string, string>> {
         const params: Record<string, string> = {
             ...business,
             access_token: await this.accessToken(ctx),
@@ -115,7 +115,7 @@ export class OppoStore implements Store {
         return params;
     }
 
-    async check(ctx: StoreContext): Promise<RemoteState> {
+    async check(ctx: CheckContext): Promise<RemoteState> {
         const response = await ctx.http({
             url: `${API}/resource/v1/app/info`,
             query: await this.signed(ctx, { pkg_name: ctx.packageName }),

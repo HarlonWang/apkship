@@ -10,7 +10,8 @@ import type { StoreName } from "./stores/types.ts";
 const USAGE = `apkship：把 APK 提交到国内应用商店（华为、小米、OPPO、vivo、荣耀）
 
 用法：
-  apkship check  [选项]    只读：验证凭证、查应用、读线上版本
+  apkship status [选项]    只读：查各商店线上版本和审核状态，不需要渠道包
+  apkship check  [选项]    只读：验证凭证、查应用、读线上版本，并和渠道包比对能否提审
   apkship submit [选项]    校验后上传渠道包并提交审核
 
 选项：
@@ -63,7 +64,7 @@ async function main(argv: string[]): Promise<number> {
     }
 
     const command = positionals[0];
-    if (positionals.length !== 1 || (command !== "check" && command !== "submit")) {
+    if (positionals.length !== 1 || (command !== "status" && command !== "check" && command !== "submit")) {
         console.error(USAGE);
         return EXIT_USAGE;
     }
@@ -91,7 +92,7 @@ async function main(argv: string[]): Promise<number> {
             }
         }
 
-        const config = await loadConfig(values.config, only);
+        const config = await loadConfig(values.config, only, { requireApk: mode !== "status" });
         const reports = await run({
             mode,
             config,

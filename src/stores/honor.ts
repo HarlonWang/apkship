@@ -11,7 +11,7 @@ import type { HonorConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { AuditInfo, AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditInfo, AuditState, CheckContext, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const TOKEN_URL = "https://iam.developer.honor.com/auth/token";
 const API = "https://appmarket-openapi-drcn.cloud.honor.com/openapi/v1/publish";
@@ -66,7 +66,7 @@ export class HonorStore implements Store {
         this.config = config;
     }
 
-    private async auth(ctx: StoreContext): Promise<Record<string, string>> {
+    private async auth(ctx: CheckContext): Promise<Record<string, string>> {
         if (this.authHeaders) return this.authHeaders;
         const response = await ctx.http({
             method: "POST",
@@ -86,7 +86,7 @@ export class HonorStore implements Store {
         return this.authHeaders;
     }
 
-    private async resolveAppId(ctx: StoreContext): Promise<string> {
+    private async resolveAppId(ctx: CheckContext): Promise<string> {
         if (this.config.appId) return this.config.appId;
         const data = ensureOk(
             await ctx.http({
@@ -103,7 +103,7 @@ export class HonorStore implements Store {
         return String(appId);
     }
 
-    async check(ctx: StoreContext): Promise<RemoteState> {
+    async check(ctx: CheckContext): Promise<RemoteState> {
         const appId = await this.resolveAppId(ctx);
         const detail =
             ensureOk(
@@ -133,7 +133,7 @@ export class HonorStore implements Store {
 
     /** 查最新版本的审核状态。查询失败不影响 check，只是不带审核状态 */
     private async queryAudit(
-        ctx: StoreContext,
+        ctx: CheckContext,
         appId: string,
     ): Promise<{ status: string; audit: AuditInfo } | undefined> {
         try {

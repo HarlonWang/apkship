@@ -10,7 +10,7 @@ import type { HuaweiConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditState, CheckContext, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://connect-api.cloud.huawei.com/api";
 const JWT_AUDIENCE = "https://oauth-login.cloud.huawei.com/oauth2/v3/token";
@@ -100,7 +100,7 @@ export class HuaweiStore implements Store {
         this.config = config;
     }
 
-    private async auth(ctx: StoreContext): Promise<Record<string, string>> {
+    private async auth(ctx: CheckContext): Promise<Record<string, string>> {
         if (this.authHeaders) return this.authHeaders;
 
         if (this.config.serviceAccountFile) {
@@ -136,7 +136,7 @@ export class HuaweiStore implements Store {
         return this.authHeaders;
     }
 
-    private async resolveAppId(ctx: StoreContext): Promise<string> {
+    private async resolveAppId(ctx: CheckContext): Promise<string> {
         if (this.config.appId) return this.config.appId;
         const response = await ctx.http({
             url: `${API}/publish/v2/appid-list`,
@@ -151,7 +151,7 @@ export class HuaweiStore implements Store {
         return appId;
     }
 
-    async check(ctx: StoreContext): Promise<RemoteState> {
+    async check(ctx: CheckContext): Promise<RemoteState> {
         const appId = await this.resolveAppId(ctx);
         const response = await ctx.http({
             url: `${API}/publish/v2/app-info`,

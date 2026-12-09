@@ -12,7 +12,7 @@ import type { VivoConfig } from "../config.ts";
 import { UPLOAD_TIMEOUT_MS } from "../http.ts";
 import type { HttpResponse } from "../http.ts";
 import { StoreError } from "./types.ts";
-import type { AuditState, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
+import type { AuditState, CheckContext, RemoteState, Store, StoreContext, SubmitResult } from "./types.ts";
 
 const API = "https://developer-api.vivo.com.cn/router/rest";
 
@@ -95,7 +95,7 @@ export class VivoStore implements Store {
         return params;
     }
 
-    async check(ctx: StoreContext): Promise<RemoteState> {
+    async check(ctx: CheckContext): Promise<RemoteState> {
         const response = await ctx.http({
             method: "POST",
             url: API,
